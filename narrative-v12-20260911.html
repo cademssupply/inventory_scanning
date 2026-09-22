@@ -434,11 +434,11 @@
   </style>
 </head>
 <body>
-  <!-- BUILD: 2026-09-11-V12 -->
+  <!-- BUILD: 2026-09-22-V13 -->
   <div class="page">
     <header>
       <h1>CAD EMS Narrative Builder <span class="beta-badge">BETA TEST</span></h1>
-      <p class="subtitle">Non-AI narrative builder — information is processed only in this browser and is not saved. BUILD 2026-09-11-V12</p>
+      <p class="subtitle">Non-AI narrative builder — information is processed only in this browser and is not saved. BUILD 2026-09-22-V13</p>
     </header>
 
     <div class="wizard-progress">
@@ -465,6 +465,7 @@
             <option>ROADWAY</option>
             <option>BUSINESS</option>
             <option>CAMERON REGIONAL MEDICAL CENTER</option>
+            <option>CROSSROADS CORRECTIONAL CENTER</option>
             <option>OTHER HOSPITAL</option>
             <option>OTHER</option>
           </select>
@@ -913,7 +914,8 @@
 
       const hideLocationDetails =
         scene === "PT RESIDENCE" ||
-        scene === "CAMERON REGIONAL MEDICAL CENTER";
+        scene === "CAMERON REGIONAL MEDICAL CENTER" ||
+        scene === "CROSSROADS CORRECTIONAL CENTER";
 
       const required =
         scene !== "" &&
@@ -946,6 +948,10 @@
 
       if(scene === "CAMERON REGIONAL MEDICAL CENTER"){
         return "CAMERON REGIONAL MEDICAL CENTER";
+      }
+
+      if(scene === "CROSSROADS CORRECTIONAL CENTER"){
+        return "CROSSROADS CORRECTIONAL CENTER";
       }
 
       if(scene === "OTHER HOSPITAL"){
@@ -1446,7 +1452,7 @@
         document.getElementById("sceneOther").focus();
         return;
       }
-      if(sceneSelection && sceneSelection !== "PT RESIDENCE" && sceneSelection !== "CAMERON REGIONAL MEDICAL CENTER" && sceneSelection !== "OTHER HOSPITAL" && !val("sceneOther")){
+      if(sceneSelection && sceneSelection !== "PT RESIDENCE" && sceneSelection !== "CAMERON REGIONAL MEDICAL CENTER" && sceneSelection !== "CROSSROADS CORRECTIONAL CENTER" && sceneSelection !== "OTHER HOSPITAL" && !val("sceneOther")){
         document.getElementById("status").textContent = "Location Details are required for the selected scene.";
         document.getElementById("sceneOther").focus();
         return;
