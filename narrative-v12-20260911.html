@@ -434,11 +434,11 @@
   </style>
 </head>
 <body>
-  <!-- BUILD: 2026-09-22-V13 -->
+  <!-- BUILD: 2026-10-01-V14 -->
   <div class="page">
     <header>
       <h1>CAD EMS Narrative Builder <span class="beta-badge">BETA TEST</span></h1>
-      <p class="subtitle">Non-AI narrative builder — information is processed only in this browser and is not saved. BUILD 2026-09-22-V13</p>
+      <p class="subtitle">Non-AI narrative builder — information is processed only in this browser and is not saved. BUILD 2026-10-01-V14</p>
     </header>
 
     <div class="wizard-progress">
@@ -1647,6 +1647,7 @@ ${[crewName, credential].filter(Boolean).join(" ")}`;
         }
         if(scene !== "PT RESIDENCE" &&
            scene !== "CAMERON REGIONAL MEDICAL CENTER" &&
+           scene !== "CROSSROADS CORRECTIONAL CENTER" &&
            scene !== "OTHER HOSPITAL" &&
            !val("sceneOther")){
           return setWizardError("Enter Location Details for this scene.", "sceneOther");
