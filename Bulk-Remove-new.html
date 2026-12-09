@@ -29,51 +29,43 @@ input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();manu
 function status(m,t=""){let e=document.getElementById("status");e.textContent=m;e.className="status "+t}
 function focusScanner(){input.value="";input.focus();status("Ready for hardware scanner.")}
 function manualScan(){let c=input.value.trim();input.value="";if(c)lookup(c);input.focus()}
-function startScanning(){
- if(!API_URL.startsWith("https://script.google.com/macros/s/")){status("Live inventory connection has not been configured.","err");return;}
- try{
-  const AudioCtx=window.AudioContext||window.webkitAudioContext;
-  if(AudioCtx){
-   if(!audioCtx) audioCtx=new AudioCtx();
-   if(audioCtx.state==="suspended") audioCtx.resume();
-   audioReady=true;
-
-   // Very short silent tone primes audio playback on Chrome/ChromeOS.
-   const osc=audioCtx.createOscillator();
-   const gain=audioCtx.createGain();
-   gain.gain.setValueAtTime(0.0001,audioCtx.currentTime);
-   osc.connect(gain);
-   gain.connect(audioCtx.destination);
-   osc.start();
-   osc.stop(audioCtx.currentTime+0.02);
-  }
- }catch(e){}
-
+async function startScanning(){
  const btn=document.getElementById("startBtn");
- btn.textContent="SCANNER READY ✓";
- btn.disabled=true;
- input.value="";
  input.focus();
- status("Ready to scan items.","ok");
+ try {
+  const AudioCtx=window.AudioContext||window.webkitAudioContext;
+  if(!AudioCtx) throw new Error("Browser audio unavailable");
+  if(!audioCtx||audioCtx.state==="closed") audioCtx=new AudioCtx();
+  await audioCtx.resume();
+  if(audioCtx.state!=="running") throw new Error("Audio is blocked");
+  audioReady=true;
+  await successDing();
+  btn.textContent="SCANNER READY ✓ — TEST SOUND";
+  status("Ready to scan. Click the button again to test sound.","ok");
+ } catch(e){
+  audioReady=false;
+  btn.textContent="START SCANNING / RETRY SOUND";
+  status("Sound unavailable: "+e.message+". Scanning still works.","err");
+ }
+ input.focus();
 }
-
-function successDing(){
- try{
-  if(!audioReady||!audioCtx)return;
-  if(audioCtx.state==="suspended")audioCtx.resume();
-
-  const osc=audioCtx.createOscillator();
-  const gain=audioCtx.createGain();
+async function successDing(){
+ try {
+  if(!audioCtx||!audioReady)return;
+  if(audioCtx.state!=="running") await audioCtx.resume();
+  const now=audioCtx.currentTime;
+  const osc=audioCtx.createOscillator(),gain=audioCtx.createGain();
   osc.type="sine";
-  osc.frequency.setValueAtTime(880,audioCtx.currentTime);
-  osc.frequency.setValueAtTime(1175,audioCtx.currentTime+0.08);
-  gain.gain.setValueAtTime(0.18,audioCtx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.18);
-  osc.connect(gain);
-  gain.connect(audioCtx.destination);
-  osc.start();
-  osc.stop(audioCtx.currentTime+0.18);
- }catch(e){}
+  osc.frequency.setValueAtTime(880,now);
+  osc.frequency.setValueAtTime(1320,now+0.12);
+  gain.gain.setValueAtTime(0.001,now);
+  gain.gain.linearRampToValueAtTime(0.65,now+0.015);
+  gain.gain.setValueAtTime(0.65,now+0.22);
+  gain.gain.exponentialRampToValueAtTime(0.001,now+0.35);
+  osc.connect(gain);gain.connect(audioCtx.destination);
+  osc.onended=()=>{osc.disconnect();gain.disconnect()};
+  osc.start(now);osc.stop(now+0.36);
+ }catch(e){console.warn("Scanner audio:",e);}
 }
 function lookup(code){if(!API_URL.startsWith("https://script.google.com/macros/s/")){status("Live inventory connection has not been configured.","err");return;}if(locked||submitting)return;locked=true;status("Looking up "+code+"...");
  let cb="cb_"+Date.now()+"_"+Math.floor(Math.random()*1e5),s=document.createElement("script"),timer=setTimeout(()=>{clean();locked=false;status("Lookup timed out. Scan again.","err")},8000);
