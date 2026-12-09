@@ -14,22 +14,23 @@ button,input{font:inherit}button{border:0;border-radius:10px;padding:13px 16px;f
 .submitarea{margin-top:14px}button:disabled{opacity:.45}.overlay{position:fixed;inset:0;background:#000c;display:none;align-items:center;justify-content:center;padding:20px}.modal{max-width:480px;width:100%;background:#292929;border:1px solid #555;border-radius:16px;padding:22px;text-align:center}
 @media(max-width:600px){.actions,.submitarea{grid-template-columns:1fr}.wrap{padding:12px}h1{font-size:24px}}
 </style></head><body><div class="wrap">
-<h1>Cameron EMS <span class="accent">Bulk Supply Removal</span></h1><div class="sub">TEST VERSION — scan everything first, then submit the entire cart.</div>
+<h1>Cameron EMS <span class="accent">Bulk Supply Removal</span></h1><div class="sub">Scan items, review quantities, then submit the entire cart.</div>
 <div class="panel"><div class="actions"><button class="primary big" id="startBtn" onclick="startScanning()">START SCANNING</button></div>
 <div id="reader"></div><div class="scanrow"><input id="barcode" autocomplete="off" placeholder="Scan barcode or type barcode + Enter"><button class="primary" onclick="manualScan()">Add</button></div><div id="status" class="status"></div></div>
 <div class="panel"><div class="head"><div><strong style="font-size:20px">Removal Cart</strong><div id="counts" class="counts">0 items • 0 units</div></div></div><div id="cart"></div>
 <div class="submitarea"><button class="primary big" id="submitBtn" onclick="submitCart()" disabled>SUBMIT ALL REMOVALS</button><button class="secondary big" id="clearBtn" onclick="clearCart()" disabled>CLEAR CART</button></div></div></div>
 <div class="overlay" id="overlay"><div class="modal"><h2 id="modalTitle"></h2><p id="modalText"></p><button class="primary big" id="modalBtn" onclick="closeModal()">OK</button></div></div>
-<form id="postForm" method="POST" target="submitFrame" style="display:none"><input name="mode" value="bulkRemove"><input id="postItems" name="items"></form><iframe name="submitFrame" id="submitFrame" style="display:none"></iframe>
+<form id="postForm" method="POST" target="submitFrame" style="display:none"><input name="mode" value="bulkRemove"><input id="postItems" name="items"><input id="postToken" name="token"></form><iframe name="submitFrame" id="submitFrame" style="display:none"></iframe>
 <script>
-const API_URL="https://script.google.com/macros/s/AKfycbxyLARYoiBuClKT_pS4Yujl2JWiRWFFYcdeJXR7D-pWhNvcCdAJJTsWAYscTmEeJeBgFw/exec";
-let cart={},qr=null,camera=false,locked=false,submitting=false,audioCtx=null,audioReady=false;
+const API_URL="https://script.google.com/macros/s/AKfycbxOSkgybcG2mTC-0m26GXX1M6ZQgnjq2V7lqQ4R9Y8aJE-stqALUkVmZL6cZR8pRvLv5w/exec";
+let cart=Object.create(null),qr=null,camera=false,locked=false,submitting=false,audioCtx=null,audioReady=false;
 const input=document.getElementById("barcode");
 input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();manualScan()}});
 function status(m,t=""){let e=document.getElementById("status");e.textContent=m;e.className="status "+t}
 function focusScanner(){input.value="";input.focus();status("Ready for hardware scanner.")}
 function manualScan(){let c=input.value.trim();input.value="";if(c)lookup(c);input.focus()}
 function startScanning(){
+ if(!API_URL.startsWith("https://script.google.com/macros/s/")){status("Live inventory connection has not been configured.","err");return;}
  try{
   const AudioCtx=window.AudioContext||window.webkitAudioContext;
   if(AudioCtx){
@@ -74,7 +75,7 @@ function successDing(){
   osc.stop(audioCtx.currentTime+0.18);
  }catch(e){}
 }
-function lookup(code){if(locked||submitting)return;locked=true;status("Looking up "+code+"...");
+function lookup(code){if(!API_URL.startsWith("https://script.google.com/macros/s/")){status("Live inventory connection has not been configured.","err");return;}if(locked||submitting)return;locked=true;status("Looking up "+code+"...");
  let cb="cb_"+Date.now()+"_"+Math.floor(Math.random()*1e5),s=document.createElement("script"),timer=setTimeout(()=>{clean();locked=false;status("Lookup timed out. Scan again.","err")},8000);
  window[cb]=d=>{clean();if(d&&d.success){add(d.item||code,d.name||"Unnamed Item");successDing();status("Added: "+(d.name||code),"ok")}else status(d&&d.message?d.message:"Item not found.","err");setTimeout(()=>locked=false,250);input.focus()};
  function clean(){clearTimeout(timer);try{delete window[cb]}catch(e){}s.remove()} s.onerror=()=>{clean();locked=false;status("Unable to contact inventory system.","err")};
@@ -83,7 +84,7 @@ function add(code,name){if(cart[code])cart[code].qty++;else cart[code]={item:Str
 function change(code,n){if(!cart[code])return;cart[code].qty+=n;if(cart[code].qty<=0)delete cart[code];render()}
 function setQty(code,v){let n=Math.floor(Number(v));if(!cart[code])return;if(!Number.isFinite(n)||n<=0)delete cart[code];else cart[code].qty=n;render()}
 function removeItem(code){delete cart[code];render()}
-function clearCart(){if(Object.keys(cart).length&&confirm("Clear every item from the removal cart?")){cart={};render();status("Cart cleared.");input.focus()}}
+function clearCart(){if(Object.keys(cart).length&&confirm("Clear every item from the removal cart?")){cart=Object.create(null);render();status("Cart cleared.");input.focus()}}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]))}
 function q(s){return String(s).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}
 function render(){let a=Object.values(cart),u=a.reduce((s,x)=>s+x.qty,0);document.getElementById("counts").textContent=a.length+(a.length===1?" item":" items")+" • "+u+(u===1?" unit":" units");
@@ -93,10 +94,30 @@ async function toggleCamera(){let b=document.getElementById("cameraBtn");if(came
  try{if(!qr)qr=new Html5Qrcode("reader");await qr.start({facingMode:"environment"},{fps:10,qrbox:{width:280,height:150}},t=>lookup(t),()=>{});camera=true;b.textContent="Stop Camera Scanner";status("Camera scanner ready.","ok")}catch(e){status("Camera could not start: "+(e.message||e),"err")}}
 function modal(title,text){document.getElementById("modalTitle").textContent=title;document.getElementById("modalText").textContent=text;document.getElementById("overlay").style.display="flex"}
 function closeModal(){document.getElementById("overlay").style.display="none";input.focus()}
-function submitCart(){if(submitting)return;let items=Object.values(cart).map(x=>({item:x.item,qty:x.qty}));if(!items.length)return;let units=items.reduce((s,x)=>s+x.qty,0);if(!confirm("Remove "+units+" total units from inventory?"))return;
+function submitCart(){if(submitting||locked)return;let items=Object.values(cart).map(x=>({item:x.item,qty:x.qty}));if(!items.length)return;let units=items.reduce((s,x)=>s+x.qty,0);if(!confirm("Remove "+units+" total units from inventory?"))return;
  submitting=true;render();modal("Submitting...","Updating inventory. Please do not close this page.");document.getElementById("modalBtn").style.display="none";
- let form=document.getElementById("postForm"),frame=document.getElementById("submitFrame"),done=false;document.getElementById("postItems").value=JSON.stringify(items);form.action=API_URL;
- frame.onload=()=>{if(done)return;done=true;setTimeout(()=>{cart={};submitting=false;render();status("Bulk removal submitted.","ok");modal("✓ SUBMITTED","The removal batch was sent to inventory.");document.getElementById("modalBtn").style.display="block"},450)};
- setTimeout(()=>{if(done)return;done=true;submitting=false;render();modal("Unable to Confirm","The request may or may not have completed. The cart was kept. Check Item Master before submitting again.");document.getElementById("modalBtn").style.display="block"},12000);form.submit()}
+ const form=document.getElementById("postForm");
+ const token=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join("");
+ document.getElementById("postItems").value=JSON.stringify(items);
+ document.getElementById("postToken").value=token; form.action=API_URL;
+ const deadline=Date.now()+60000;
+ function finish(d){
+   submitting=false;
+   if(d.success===true){cart=Object.create(null);render();status("Inventory updated and verified.","ok");modal("✓ REMOVED","All inventory quantities were verified.");}
+   else {render();status(d.message||"Unable to confirm removal.","err");modal(d.uncertain?"Unable to Confirm":"Removal Rejected",(d.message||"")+(d.uncertain?" Check Item Master before submitting again. Some or all items may have been removed.":" No quantities were changed. The cart was kept."));}
+   document.getElementById("modalBtn").style.display="block";
+ }
+ function poll(){
+   if(Date.now()>deadline){finish({uncertain:true,message:"No verified response received."});return;}
+   const cb="receipt_"+token+"_"+Date.now(), script=document.createElement("script");
+   let timer;
+   function cleanup(){clearTimeout(timer);delete window[cb];script.remove();}
+   function retry(){cleanup();setTimeout(poll,1200);}
+   window[cb]=d=>{cleanup();if(d && !d.pending && typeof d.success==="boolean")finish(d);else setTimeout(poll,1200);};
+   script.onerror=retry;timer=setTimeout(retry,7000);
+   script.src=API_URL+"?mode=bulkstatus&token="+token+"&prefix="+cb+"&_="+Date.now();document.body.appendChild(script);
+ }
+ form.submit();setTimeout(poll,1000);
+}
 render();
 </script></body></html>
